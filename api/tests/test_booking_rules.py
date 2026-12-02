@@ -1,4 +1,5 @@
-from app import db, CoolingCentre
+from app import db
+from models import CoolingCentre
 
 
 def make_request(client):
