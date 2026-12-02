@@ -1,0 +1,38 @@
+def _iso(value):
+    return value.isoformat() if value else None
+
+
+def serialize_request(record):
+    return {
+        "request_id": record.request_id,
+        "description": record.description,
+        "category": record.category,
+        "area": record.area,
+        "priority": record.priority,
+        "status": record.status,
+        "created_at": _iso(record.created_at),
+        "updated_at": _iso(record.updated_at),
+    }
+
+
+def serialize_centre(record):
+    return {
+        "centre_id": record.centre_id,
+        "name": record.name,
+        "area": record.area,
+        "capacity": record.capacity,
+        "opening_hours": record.opening_hours,
+        "status": record.status,
+    }
+
+
+def serialize_booking(record):
+    return {
+        "booking_id": record.booking_id,
+        "request_id": record.request_id,
+        "centre_id": record.centre_id,
+        "booking_date": _iso(record.booking_date),
+        "booking_time": record.booking_time,
+        "spaces_required": record.spaces_required,
+        "status": record.status,
+    }

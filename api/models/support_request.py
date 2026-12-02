@@ -1,0 +1,26 @@
+from datetime import datetime, timezone
+
+from extensions import db
+
+
+def _utcnow():
+    return datetime.now(timezone.utc)
+
+
+class SupportRequest(db.Model):
+    __tablename__ = "support_request"
+
+    request_id = db.Column(db.Integer, primary_key=True)
+    description = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(50), nullable=False)
+    area = db.Column(db.String(80), nullable=False)
+    priority = db.Column(db.String(20), nullable=False, default="medium")
+    status = db.Column(db.String(20), nullable=False, default="new")
+    created_at = db.Column(db.DateTime, nullable=False, default=_utcnow)
+    updated_at = db.Column(
+        db.DateTime, nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+
+    booking = db.relationship(
+        "Booking", back_populates="support_request", uselist=False
+    )
