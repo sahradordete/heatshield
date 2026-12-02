@@ -16,19 +16,22 @@ class SupportRequest(db.Model):
         one_of("priority", PRIORITIES, "ck_request_priority"),
         one_of("status", REQUEST_STATUSES, "ck_request_status"),
         not_blank("description", "ck_request_description_not_blank"),
-        not_blank("area", "ck_request_area_not_blank"),
     )
 
     request_id = db.Column(db.Integer, primary_key=True)
     description = db.Column(db.Text, nullable=False)
     category = db.Column(db.String(50), nullable=False)
-    area = db.Column(db.String(80), nullable=False)
+    area_id = db.Column(
+        db.Integer, db.ForeignKey("area.area_id"), nullable=False, index=True
+    )
     priority = db.Column(db.String(20), nullable=False, default="medium")
     status = db.Column(db.String(20), nullable=False, default="new")
     created_at = db.Column(db.DateTime, nullable=False, default=_utcnow)
     updated_at = db.Column(
         db.DateTime, nullable=False, default=_utcnow, onupdate=_utcnow
     )
+
+    area = db.relationship("Area")
 
     # One-to-many: all bookings ever made for this request, oldest first.
     bookings = db.relationship(

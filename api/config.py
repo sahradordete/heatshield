@@ -16,6 +16,9 @@ REQUEST_STATUSES = ("new", "in_progress", "completed")
 CENTRE_STATUSES = ("open", "closed")
 BOOKING_STATUSES = ("Confirmed", "Cancelled")
 
+# Areas served. Stored in the area table; requests and centres reference it.
+AREAS = ("Bolton", "Farnworth", "Horwich")
+
 # Booking time slots. A day has two halves; "all_day" covers both, so it
 # uses capacity in the morning AND the afternoon.
 DAY_HALVES = {

@@ -3,7 +3,7 @@
 from datetime import time
 
 from extensions import db
-from models import CoolingCentre
+from models import Area, CoolingCentre
 
 # (name, area, capacity, opens_at, closes_at)
 SEED_CENTRES = [
@@ -20,7 +20,7 @@ def seed_centres():
             db.session.add(
                 CoolingCentre(
                     name=name,
-                    area=area,
+                    area=Area.find_by_name(area),
                     capacity=capacity,
                     opens_at=opens_at,
                     closes_at=closes_at,

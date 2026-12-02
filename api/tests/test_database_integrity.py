@@ -13,7 +13,7 @@ from models import Booking, SupportRequest
 
 
 def make_request():
-    record = SupportRequest(description="d", category="Welfare", area="Bolton")
+    record = SupportRequest(description="d", category="Welfare", area_id=1)
     db.session.add(record)
     db.session.commit()
     return record.request_id
@@ -67,14 +67,14 @@ from models import CoolingCentre  # noqa: E402
 
 
 def valid_request(**overrides):
-    fields = dict(description="d", category="Welfare", area="Bolton",
+    fields = dict(description="d", category="Welfare", area_id=1,
                   priority="medium", status="new")
     fields.update(overrides)
     return SupportRequest(**fields)
 
 
 def valid_centre(**overrides):
-    fields = dict(name="Test Hall", area="Bolton", capacity=2,
+    fields = dict(name="Test Hall", area_id=1, capacity=2,
                   opens_at=time(9), closes_at=time(17), status="open")
     fields.update(overrides)
     return CoolingCentre(**fields)
@@ -85,12 +85,10 @@ BAD_ROWS = [
     ("request", {"priority": "urgent"}, "ck_request_priority"),
     ("request", {"status": "done"}, "ck_request_status"),
     ("request", {"description": "   "}, "ck_request_description_not_blank"),
-    ("request", {"area": ""}, "ck_request_area_not_blank"),
     ("centre", {"capacity": 0}, "ck_centre_capacity_positive"),
     ("centre", {"capacity": -5}, "ck_centre_capacity_positive"),
     ("centre", {"status": "maybe"}, "ck_centre_status"),
     ("centre", {"name": " "}, "ck_centre_name_not_blank"),
-    ("centre", {"area": ""}, "ck_centre_area_not_blank"),
     ("booking", {"spaces_required": 0}, "ck_booking_spaces_positive"),
     ("booking", {"status": "Pending"}, "ck_booking_status"),
     ("booking", {"time_slot": "evening"}, "ck_booking_time_slot"),
@@ -119,3 +117,30 @@ def test_valid_rows_pass_every_check(seeded_client):
     db.session.commit()
     db.session.add(booking_row(request_id=make_request(), spaces_required=2))
     db.session.commit()
+
+
+
+# --- area lookup table ------------------------------------------------------
+
+from models import Area  # noqa: E402
+
+
+def test_areas_are_created_with_the_table(client):
+    names = sorted(a.name for a in db.session.scalars(db.select(Area)))
+    assert names == ["Bolton", "Farnworth", "Horwich"]
+
+
+def test_request_and_centre_must_point_to_a_real_area(seeded_client):
+    for row in (valid_request(area_id=999), valid_centre(area_id=999)):
+        db.session.add(row)
+        with pytest.raises(IntegrityError):
+            db.session.commit()
+        db.session.rollback()
+
+
+def test_area_names_are_unique_and_not_blank(client):
+    for name in ("Bolton", "  "):
+        db.session.add(Area(name=name))
+        with pytest.raises(IntegrityError):
+            db.session.commit()
+        db.session.rollback()

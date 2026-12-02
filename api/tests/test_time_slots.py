@@ -65,7 +65,7 @@ def test_missing_time_slot_is_rejected(seeded_client):
 
 
 def test_centre_must_be_open_during_the_slot(seeded_client):
-    db.session.add(CoolingCentre(name="Evening Hall", area="Bolton", capacity=5,
+    db.session.add(CoolingCentre(name="Evening Hall", area_id=1, capacity=5,
                                  opens_at=time(14, 0), closes_at=time(20, 0)))
     db.session.commit()
     evening_hall = 4

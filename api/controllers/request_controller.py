@@ -1,8 +1,8 @@
 from flask import Blueprint, jsonify, request
 
-from config import ALLOWED_REQUEST_FIELDS
+from config import ALLOWED_REQUEST_FIELDS, AREAS
 from extensions import db
-from models import SupportRequest
+from models import Area, SupportRequest
 from services.audit_service import diff, record_changes, record_create
 from services.validation import is_text
 from views import serialize_request
@@ -19,6 +19,10 @@ def _audit_values(record):
     values.pop("created_at", None)
     values.pop("updated_at", None)
     return values
+
+
+def _area_error():
+    return jsonify({"error": f"area must be one of {list(AREAS)}"}), 400
 
 
 def _enum_error(field):
@@ -40,6 +44,7 @@ def list_requests():
       - name: area
         in: query
         type: string
+        enum: ["Bolton", "Farnworth", "Horwich"]
       - name: priority
         in: query
         type: string
@@ -54,10 +59,16 @@ def list_requests():
     """
     query = db.select(SupportRequest)
 
-    for field in ("category", "area", "priority", "status"):
+    for field in ("category", "priority", "status"):
         value = request.args.get(field)
         if value:
             query = query.where(getattr(SupportRequest, field) == value)
+
+    area_name = request.args.get("area")
+    if area_name:
+        query = query.join(Area).where(
+            db.func.lower(Area.name) == area_name.strip().lower()
+        )
 
     records = db.session.scalars(query.order_by(SupportRequest.request_id)).all()
     return jsonify([serialize_request(r) for r in records]), 200
@@ -112,6 +123,7 @@ def create_request():
               example: Cooling Space
             area:
               type: string
+              enum: ["Bolton", "Farnworth", "Horwich"]
               example: Bolton
             priority:
               type: string
@@ -144,10 +156,14 @@ def create_request():
         if value is not None and value.strip() not in allowed:
             return _enum_error(field)
 
+    area = Area.find_by_name(data["area"])
+    if area is None:
+        return _area_error()
+
     record = SupportRequest(
         description=data["description"].strip(),
         category=data["category"].strip(),
-        area=data["area"].strip(),
+        area=area,
         priority=data.get("priority", "medium").strip(),
         status=data.get("status", "new").strip(),
     )
@@ -182,6 +198,7 @@ def update_request(request_id):
               enum: ["Welfare", "Cooling Space", "Practical Assistance"]
             area:
               type: string
+              enum: ["Bolton", "Farnworth", "Horwich"]
             priority:
               type: string
               enum: ["low", "medium", "high"]
@@ -206,11 +223,17 @@ def update_request(request_id):
 
     # Validate every field before changing anything.
     new_values = {}
+    new_area = None
     for field, value in data.items():
         if field not in UPDATABLE_FIELDS:
             return jsonify({"error": f"Cannot update {field}"}), 400
         if not is_text(value):
             return jsonify({"error": f"{field} must contain text"}), 400
+        if field == "area":
+            new_area = Area.find_by_name(value)
+            if new_area is None:
+                return _area_error()
+            continue
         if (
             field in ALLOWED_REQUEST_FIELDS
             and value.strip() not in ALLOWED_REQUEST_FIELDS[field]
@@ -218,7 +241,13 @@ def update_request(request_id):
             return _enum_error(field)
         new_values[field] = value.strip()
 
-    record_changes("support_request", request_id, "update", diff(record, new_values))
+    changes = diff(record, new_values)
+    if new_area is not None and new_area.area_id != record.area_id:
+        # Audit the area by name, not by ID, so the history is readable.
+        changes["area"] = {"old": record.area.name, "new": new_area.name}
+        record.area = new_area
+
+    record_changes("support_request", request_id, "update", changes)
     for field, value in new_values.items():
         setattr(record, field, value)
 

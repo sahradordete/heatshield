@@ -8,7 +8,9 @@ class CoolingCentre(db.Model):
 
     centre_id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), nullable=False, unique=True)
-    area = db.Column(db.String(80), nullable=False)
+    area_id = db.Column(
+        db.Integer, db.ForeignKey("area.area_id"), nullable=False, index=True
+    )
     capacity = db.Column(db.Integer, nullable=False)
     # Two atomic time values instead of one "09:00-17:00" string, so the
     # database can compare them and bookings can be checked against them.
@@ -21,9 +23,9 @@ class CoolingCentre(db.Model):
         db.CheckConstraint("capacity > 0", name="ck_centre_capacity_positive"),
         one_of("status", CENTRE_STATUSES, "ck_centre_status"),
         not_blank("name", "ck_centre_name_not_blank"),
-        not_blank("area", "ck_centre_area_not_blank"),
     )
 
+    area = db.relationship("Area")
     bookings = db.relationship("Booking", back_populates="cooling_centre", lazy=True)
 
     @property

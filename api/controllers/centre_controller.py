@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from extensions import db
-from models import CoolingCentre
+from models import Area, CoolingCentre
 from views import serialize_centre
 
 centres_bp = Blueprint("centres", __name__, url_prefix="/api/centres")
@@ -17,6 +17,7 @@ def list_centres():
       - name: area
         in: query
         type: string
+        enum: ["Bolton", "Farnworth", "Horwich"]
       - name: status
         in: query
         type: string
@@ -27,10 +28,15 @@ def list_centres():
     """
     query = db.select(CoolingCentre)
 
-    for field in ("area", "status"):
-        value = request.args.get(field)
-        if value:
-            query = query.where(getattr(CoolingCentre, field) == value)
+    status = request.args.get("status")
+    if status:
+        query = query.where(CoolingCentre.status == status)
+
+    area_name = request.args.get("area")
+    if area_name:
+        query = query.join(Area).where(
+            db.func.lower(Area.name) == area_name.strip().lower()
+        )
 
     records = db.session.scalars(query.order_by(CoolingCentre.centre_id)).all()
     return jsonify([serialize_centre(r) for r in records]), 200

@@ -10,7 +10,7 @@ def serialize_request(record):
         "request_id": record.request_id,
         "description": record.description,
         "category": record.category,
-        "area": record.area,
+        "area": record.area.name,
         "priority": record.priority,
         "status": record.status,
         "created_at": _iso(record.created_at),
@@ -22,7 +22,7 @@ def serialize_centre(record):
     return {
         "centre_id": record.centre_id,
         "name": record.name,
-        "area": record.area,
+        "area": record.area.name,
         "capacity": record.capacity,
         "opens_at": f"{record.opens_at:%H:%M}",
         "closes_at": f"{record.closes_at:%H:%M}",
@@ -57,3 +57,7 @@ def serialize_audit(record):
         "actor": record.actor,
         "created_at": _iso(record.created_at),
     }
+
+
+def serialize_area(record):
+    return {"area_id": record.area_id, "name": record.name}

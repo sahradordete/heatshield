@@ -42,7 +42,7 @@ def test_database_rejects_centre_closing_before_it_opens(client):
     from app import db
     from models import CoolingCentre
 
-    db.session.add(CoolingCentre(name="Backwards Hall", area="Bolton", capacity=2,
+    db.session.add(CoolingCentre(name="Backwards Hall", area_id=1, capacity=2,
                                  opens_at=time(17, 0), closes_at=time(9, 0)))
     with pytest.raises(IntegrityError):
         db.session.commit()
