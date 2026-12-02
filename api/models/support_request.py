@@ -21,6 +21,12 @@ class SupportRequest(db.Model):
         db.DateTime, nullable=False, default=_utcnow, onupdate=_utcnow
     )
 
-    booking = db.relationship(
-        "Booking", back_populates="support_request", uselist=False
+    # One-to-many: all bookings ever made for this request, oldest first.
+    bookings = db.relationship(
+        "Booking", back_populates="support_request", order_by="Booking.booking_id"
     )
+
+    @property
+    def active_booking(self):
+        """The Confirmed booking for this request, or None."""
+        return next((b for b in self.bookings if b.status == "Confirmed"), None)

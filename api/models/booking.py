@@ -5,11 +5,13 @@ class Booking(db.Model):
     __tablename__ = "booking"
 
     booking_id = db.Column(db.Integer, primary_key=True)
+    # Not unique: a request can have many bookings over time (cancelled ones
+    # are kept as history). The index below allows only one *Confirmed* one.
     request_id = db.Column(
         db.Integer,
         db.ForeignKey("support_request.request_id"),
         nullable=False,
-        unique=True,
+        index=True,
     )
     centre_id = db.Column(
         db.Integer, db.ForeignKey("cooling_centre.centre_id"), nullable=False
@@ -19,5 +21,17 @@ class Booking(db.Model):
     spaces_required = db.Column(db.Integer, nullable=False, default=1)
     status = db.Column(db.String(20), nullable=False, default="Confirmed")
 
-    support_request = db.relationship("SupportRequest", back_populates="booking")
+    __table_args__ = (
+        # Partial unique index: request_id must be unique among Confirmed
+        # bookings only. Cancelled bookings may repeat the request_id.
+        db.Index(
+            "uq_one_confirmed_booking_per_request",
+            "request_id",
+            unique=True,
+            sqlite_where=db.text("status = 'Confirmed'"),
+            postgresql_where=db.text("status = 'Confirmed'"),
+        ),
+    )
+
+    support_request = db.relationship("SupportRequest", back_populates="bookings")
     cooling_centre = db.relationship("CoolingCentre", back_populates="bookings")

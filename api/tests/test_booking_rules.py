@@ -20,6 +20,56 @@ def test_can_rebook_after_cancelling(seeded_client):
     assert book(seeded_client, rid).status_code == 201
 
 
+def test_rebooking_keeps_the_cancelled_booking_as_history(seeded_client):
+    rid = make_request(seeded_client)
+    first = book(seeded_client, rid, centre_id=1).get_json()
+    seeded_client.patch(f"/api/bookings/{first['booking_id']}", json={"status": "Cancelled"})
+    second = book(seeded_client, rid, centre_id=3).get_json()
+
+    assert second["booking_id"] != first["booking_id"]
+    old = seeded_client.get(f"/api/bookings/{first['booking_id']}").get_json()
+    assert old["status"] == "Cancelled" and old["centre_id"] == 1
+    assert second["status"] == "Confirmed" and second["centre_id"] == 3
+
+
+def test_cannot_book_twice_while_a_booking_is_active(seeded_client):
+    rid = make_request(seeded_client)
+    assert book(seeded_client, rid).status_code == 201
+    r = book(seeded_client, rid, centre_id=3)
+    assert r.status_code == 409
+    assert r.get_json() == {"error": "Support request already has an active booking"}
+
+
+def test_cannot_reconfirm_old_booking_after_rebooking(seeded_client):
+    rid = make_request(seeded_client)
+    first = book(seeded_client, rid).get_json()
+    seeded_client.patch(f"/api/bookings/{first['booking_id']}", json={"status": "Cancelled"})
+    assert book(seeded_client, rid, centre_id=3).status_code == 201
+    r = seeded_client.patch(f"/api/bookings/{first['booking_id']}", json={"status": "Confirmed"})
+    assert r.status_code == 409
+
+
+def test_database_allows_only_one_confirmed_booking_per_request(seeded_client):
+    """Bypasses the API to show the partial unique index itself enforces it."""
+    import pytest
+    from datetime import date
+    from sqlalchemy.exc import IntegrityError
+    from models import Booking
+
+    rid = make_request(seeded_client)
+    row = dict(request_id=rid, centre_id=1, booking_date=date(2026, 12, 1),
+               booking_time="am", spaces_required=1)
+    db.session.add_all([Booking(**row, status="Cancelled"),
+                        Booking(**row, status="Cancelled"),
+                        Booking(**row, status="Confirmed")])
+    db.session.commit()  # repeated request_id is fine while only one is Confirmed
+
+    db.session.add(Booking(**row, status="Confirmed"))
+    with pytest.raises(IntegrityError):
+        db.session.commit()
+    db.session.rollback()
+
+
 def test_cannot_reconfirm_into_a_full_centre(seeded_client):
     first = book(seeded_client, make_request(seeded_client)).get_json()
     seeded_client.patch(f"/api/bookings/{first['booking_id']}", json={"status": "Cancelled"})

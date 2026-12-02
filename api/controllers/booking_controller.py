@@ -1,6 +1,7 @@
 from datetime import date
 
 from flask import Blueprint, jsonify, request
+from sqlalchemy.exc import IntegrityError
 
 from config import BOOKING_STATUSES
 from extensions import db
@@ -10,6 +11,25 @@ from services.validation import is_int, is_text
 from views import serialize_booking
 
 bookings_bp = Blueprint("bookings", __name__, url_prefix="/api/bookings")
+
+
+def active_booking_error():
+    return (
+        jsonify({"error": "Support request already has an active booking"}),
+        409,
+    )
+
+
+def commit_or_conflict():
+    """Commit, or roll back and return False if the database's
+    one-confirmed-booking-per-request index rejects the change (e.g. two
+    requests arriving at the same moment)."""
+    try:
+        db.session.commit()
+        return True
+    except IntegrityError:
+        db.session.rollback()
+        return False
 
 
 @bookings_bp.get("")
@@ -138,9 +158,8 @@ def create_booking():
     support_req = db.session.get(SupportRequest, data["request_id"])
     if support_req is None:
         return jsonify({"error": "Support request not found"}), 404
-    existing = support_req.booking
-    if existing is not None and existing.status == "Confirmed":
-        return jsonify({"error": "Support request already has an active booking"}), 409
+    if support_req.active_booking is not None:
+        return active_booking_error()
 
     centre = db.session.get(CoolingCentre, data["centre_id"])
     if centre is None:
@@ -151,26 +170,18 @@ def create_booking():
     if problem:
         return jsonify(problem[0]), problem[1]
 
-    if existing is not None:
-        # The request's earlier booking was cancelled: reuse that row
-        # (request_id is unique, so a second row would be rejected).
-        existing.centre_id = centre.centre_id
-        existing.booking_date = parsed_date
-        existing.booking_time = booking_time
-        existing.spaces_required = spaces
-        existing.status = "Confirmed"
-        booking = existing
-    else:
-        booking = Booking(
-            request_id=support_req.request_id,
-            centre_id=centre.centre_id,
-            booking_date=parsed_date,
-            booking_time=booking_time,
-            spaces_required=spaces,
-            status="Confirmed",
-        )
-        db.session.add(booking)
-    db.session.commit()
+    # Always a new row, so earlier (cancelled) bookings stay as history.
+    booking = Booking(
+        request_id=support_req.request_id,
+        centre_id=centre.centre_id,
+        booking_date=parsed_date,
+        booking_time=booking_time,
+        spaces_required=spaces,
+        status="Confirmed",
+    )
+    db.session.add(booking)
+    if not commit_or_conflict():
+        return active_booking_error()
     return jsonify(serialize_booking(booking)), 201
 
 
@@ -204,7 +215,7 @@ def update_booking(booking_id):
       404:
         description: Booking not found
       409:
-        description: Centre closed or full (when re-confirming a booking)
+        description: Centre closed or full, or the request already has another active booking (when re-confirming)
     """
     booking = db.session.get(Booking, booking_id)
     if booking is None:
@@ -218,6 +229,9 @@ def update_booking(booking_id):
         )
 
     if data["status"] == "Confirmed" and booking.status != "Confirmed":
+        # The request may have been rebooked since this one was cancelled.
+        if booking.support_request.active_booking is not None:
+            return active_booking_error()
         problem = check_centre_can_take(
             booking.cooling_centre,
             booking.booking_date,
@@ -229,5 +243,6 @@ def update_booking(booking_id):
             return jsonify(problem[0]), problem[1]
 
     booking.status = data["status"]
-    db.session.commit()
+    if not commit_or_conflict():
+        return active_booking_error()
     return jsonify(serialize_booking(booking)), 200
