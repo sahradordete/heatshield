@@ -31,6 +31,13 @@ TIME_SLOTS = {
 # The Django dashboard sends the display labels, so accept those too.
 SLOT_BY_LABEL = {label: slot for slot, (_, label) in TIME_SLOTS.items()}
 
+# Audit log: which records are audited and what can happen to them.
+AUDIT_ENTITY_TYPES = ("support_request", "booking")
+AUDIT_ACTIONS = ("create", "update", "cancel", "confirm")
+# No login yet, so every change is recorded as made by "staff". When
+# authentication is added this becomes the logged-in user.
+DEFAULT_ACTOR = "staff"
+
 ALLOWED_REQUEST_FIELDS = {
     "category": CATEGORIES,
     "priority": PRIORITIES,

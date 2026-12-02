@@ -44,3 +44,15 @@ def serialize_booking(record):
         "spaces_required": record.spaces_required,
         "status": record.status,
     }
+
+
+def serialize_audit(record):
+    return {
+        "audit_id": record.audit_id,
+        "entity_type": record.entity_type,
+        "entity_id": record.entity_id,
+        "action": record.action,
+        "changes": record.changes,
+        "actor": record.actor,
+        "created_at": _iso(record.created_at),
+    }

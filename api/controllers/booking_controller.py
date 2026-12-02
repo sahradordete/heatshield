@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from config import BOOKING_STATUSES, TIME_SLOTS
 from extensions import db
 from models import Booking, CoolingCentre, SupportRequest
+from services.audit_service import diff, record_changes, record_create
 from services.booking_service import check_centre_can_take, resolve_time_slot
 from services.validation import is_int
 from views import serialize_booking
@@ -20,11 +21,18 @@ def active_booking_error():
     )
 
 
-def commit_or_conflict():
+def commit_or_conflict(audit=None):
     """Commit, or roll back and return False if the database's
     one-confirmed-booking-per-request index rejects the change (e.g. two
-    requests arriving at the same moment)."""
+    requests arriving at the same moment).
+
+    `audit` is called after the change is flushed (so new rows have their
+    IDs) and before the commit, so the change and its audit record are
+    saved together or not at all."""
     try:
+        db.session.flush()
+        if audit is not None:
+            audit()
         db.session.commit()
         return True
     except IntegrityError:
@@ -194,7 +202,11 @@ def create_booking():
         status="Confirmed",
     )
     db.session.add(booking)
-    if not commit_or_conflict():
+    if not commit_or_conflict(
+        audit=lambda: record_create(
+            "booking", booking.booking_id, serialize_booking(booking)
+        )
+    ):
         return active_booking_error()
     return jsonify(serialize_booking(booking)), 201
 
@@ -256,7 +268,11 @@ def update_booking(booking_id):
         if problem:
             return jsonify(problem[0]), problem[1]
 
+    action = "cancel" if data["status"] == "Cancelled" else "confirm"
+    changes = diff(booking, {"status": data["status"]})
     booking.status = data["status"]
-    if not commit_or_conflict():
+    if not commit_or_conflict(
+        audit=lambda: record_changes("booking", booking_id, action, changes)
+    ):
         return active_booking_error()
     return jsonify(serialize_booking(booking)), 200

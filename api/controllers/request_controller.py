@@ -3,12 +3,22 @@ from flask import Blueprint, jsonify, request
 from config import ALLOWED_REQUEST_FIELDS
 from extensions import db
 from models import SupportRequest
+from services.audit_service import diff, record_changes, record_create
 from services.validation import is_text
 from views import serialize_request
 
 requests_bp = Blueprint("requests", __name__, url_prefix="/api/requests")
 
 UPDATABLE_FIELDS = ("description", "category", "area", "priority", "status")
+
+
+def _audit_values(record):
+    """What the audit log stores for a new request (timestamps are already
+    in the audit row's own created_at)."""
+    values = serialize_request(record)
+    values.pop("created_at", None)
+    values.pop("updated_at", None)
+    return values
 
 
 def _enum_error(field):
@@ -142,6 +152,8 @@ def create_request():
         status=data.get("status", "new").strip(),
     )
     db.session.add(record)
+    db.session.flush()  # assigns request_id, still inside the transaction
+    record_create("support_request", record.request_id, _audit_values(record))
     db.session.commit()
     return jsonify(serialize_request(record)), 201
 
@@ -192,6 +204,8 @@ def update_request(request_id):
     if not isinstance(data, dict) or not data:
         return jsonify({"error": "Send fields to update as JSON"}), 400
 
+    # Validate every field before changing anything.
+    new_values = {}
     for field, value in data.items():
         if field not in UPDATABLE_FIELDS:
             return jsonify({"error": f"Cannot update {field}"}), 400
@@ -202,7 +216,11 @@ def update_request(request_id):
             and value.strip() not in ALLOWED_REQUEST_FIELDS[field]
         ):
             return _enum_error(field)
-        setattr(record, field, value.strip())
+        new_values[field] = value.strip()
+
+    record_changes("support_request", request_id, "update", diff(record, new_values))
+    for field, value in new_values.items():
+        setattr(record, field, value)
 
     db.session.commit()
     return jsonify(serialize_request(record)), 200
