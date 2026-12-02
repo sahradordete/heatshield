@@ -1,25 +1,29 @@
 """Initial data for an empty database."""
 
+from datetime import time
+
 from extensions import db
 from models import CoolingCentre
 
+# (name, area, capacity, opens_at, closes_at)
 SEED_CENTRES = [
-    ("Bolton Community Centre", "Bolton", 3, "09:00-17:00"),
-    ("Farnworth Library Hall", "Farnworth", 2, "10:00-16:00"),
-    ("Horwich Leisure Hall", "Horwich", 4, "09:00-18:00"),
+    ("Bolton Community Centre", "Bolton", 3, time(9, 0), time(17, 0)),
+    ("Farnworth Library Hall", "Farnworth", 2, time(10, 0), time(16, 0)),
+    ("Horwich Leisure Hall", "Horwich", 4, time(9, 0), time(18, 0)),
 ]
 
 
 def seed_centres():
     """Populate initial cooling centres if the table is empty."""
     if db.session.scalar(db.select(db.func.count(CoolingCentre.centre_id))) == 0:
-        for name, area, capacity, hours in SEED_CENTRES:
+        for name, area, capacity, opens_at, closes_at in SEED_CENTRES:
             db.session.add(
                 CoolingCentre(
                     name=name,
                     area=area,
                     capacity=capacity,
-                    opening_hours=hours,
+                    opens_at=opens_at,
+                    closes_at=closes_at,
                     status="open",
                 )
             )

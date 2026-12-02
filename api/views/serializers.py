@@ -21,6 +21,9 @@ def serialize_centre(record):
         "name": record.name,
         "area": record.area,
         "capacity": record.capacity,
+        "opens_at": f"{record.opens_at:%H:%M}",
+        "closes_at": f"{record.closes_at:%H:%M}",
+        # Kept for the Django dashboard, which displays this text.
         "opening_hours": record.opening_hours,
         "status": record.status,
     }
