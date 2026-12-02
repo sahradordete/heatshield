@@ -3,11 +3,11 @@ from datetime import date
 from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import IntegrityError
 
-from config import BOOKING_STATUSES
+from config import BOOKING_STATUSES, TIME_SLOTS
 from extensions import db
 from models import Booking, CoolingCentre, SupportRequest
-from services.booking_service import check_centre_can_take
-from services.validation import is_int, is_text
+from services.booking_service import check_centre_can_take, resolve_time_slot
+from services.validation import is_int
 from views import serialize_booking
 
 bookings_bp = Blueprint("bookings", __name__, url_prefix="/api/bookings")
@@ -103,7 +103,7 @@ def create_booking():
             - request_id
             - centre_id
             - booking_date
-            - booking_time
+            - time_slot
           properties:
             request_id:
               type: integer
@@ -115,9 +115,15 @@ def create_booking():
               type: string
               format: date
               example: "2026-11-26"
-            booking_time:
+            time_slot:
               type: string
-              example: "09:00-17:00"
+              enum: ["morning", "afternoon", "all_day"]
+              example: morning
+              description: >-
+                morning (09:00-13:00), afternoon (13:00-17:00) or all_day
+                (uses a space in both halves). The labels "09:00-13:00",
+                "13:00-17:00" and "09:00-17:00" are also accepted, as is the
+                older field name booking_time.
             spaces_required:
               type: integer
               default: 1
@@ -130,21 +136,30 @@ def create_booking():
       404:
         description: Support request or cooling centre not found
       409:
-        description: Duplicate booking, centre closed or insufficient capacity
+        description: >-
+          Duplicate booking, centre closed, centre not open during the
+          time slot, or insufficient capacity
     """
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Send a JSON object"}), 400
 
-    for field in ("request_id", "centre_id", "booking_date", "booking_time"):
+    for field in ("request_id", "centre_id", "booking_date"):
         if field not in data:
             return jsonify({"error": f"{field} is required"}), 400
+    if "time_slot" not in data and "booking_time" not in data:
+        return jsonify({"error": "time_slot is required"}), 400
 
     if not is_int(data["request_id"]) or not is_int(data["centre_id"]):
         return jsonify({"error": "request_id and centre_id must be integers"}), 400
 
-    if not is_text(data["booking_time"]):
-        return jsonify({"error": "booking_time must be text"}), 400
+    # booking_time is the older field name the Django dashboard still sends.
+    time_slot = resolve_time_slot(data.get("time_slot", data.get("booking_time")))
+    if time_slot is None:
+        return (
+            jsonify({"error": f"time_slot must be one of {list(TIME_SLOTS)}"}),
+            400,
+        )
 
     try:
         parsed_date = date.fromisoformat(str(data["booking_date"]))
@@ -165,8 +180,7 @@ def create_booking():
     if centre is None:
         return jsonify({"error": "Cooling centre not found"}), 404
 
-    booking_time = data["booking_time"].strip()
-    problem = check_centre_can_take(centre, parsed_date, booking_time, spaces)
+    problem = check_centre_can_take(centre, parsed_date, time_slot, spaces)
     if problem:
         return jsonify(problem[0]), problem[1]
 
@@ -175,7 +189,7 @@ def create_booking():
         request_id=support_req.request_id,
         centre_id=centre.centre_id,
         booking_date=parsed_date,
-        booking_time=booking_time,
+        time_slot=time_slot,
         spaces_required=spaces,
         status="Confirmed",
     )
@@ -235,7 +249,7 @@ def update_booking(booking_id):
         problem = check_centre_can_take(
             booking.cooling_centre,
             booking.booking_date,
-            booking.booking_time,
+            booking.time_slot,
             booking.spaces_required,
             exclude_booking_id=booking.booking_id,
         )

@@ -1,6 +1,7 @@
 """App configuration and domain constants shared across the API."""
 
 import os
+from datetime import time
 
 
 class Config:
@@ -14,6 +15,21 @@ PRIORITIES = ("low", "medium", "high")
 REQUEST_STATUSES = ("new", "in_progress", "completed")
 CENTRE_STATUSES = ("open", "closed")
 BOOKING_STATUSES = ("Confirmed", "Cancelled")
+
+# Booking time slots. A day has two halves; "all_day" covers both, so it
+# uses capacity in the morning AND the afternoon.
+DAY_HALVES = {
+    "morning": (time(9, 0), time(13, 0)),
+    "afternoon": (time(13, 0), time(17, 0)),
+}
+TIME_SLOTS = {
+    # slot key: (halves it covers, display label)
+    "morning": (("morning",), "09:00-13:00"),
+    "afternoon": (("afternoon",), "13:00-17:00"),
+    "all_day": (("morning", "afternoon"), "09:00-17:00"),
+}
+# The Django dashboard sends the display labels, so accept those too.
+SLOT_BY_LABEL = {label: slot for slot, (_, label) in TIME_SLOTS.items()}
 
 ALLOWED_REQUEST_FIELDS = {
     "category": CATEGORIES,

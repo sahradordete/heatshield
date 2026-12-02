@@ -21,7 +21,7 @@ def make_request():
 
 def booking_row(**overrides):
     row = dict(request_id=1, centre_id=1, booking_date=date(2026, 12, 1),
-               booking_time="am", spaces_required=1, status="Confirmed")
+               time_slot="morning", spaces_required=1, status="Confirmed")
     row.update(overrides)
     return Booking(**row)
 
@@ -93,7 +93,7 @@ BAD_ROWS = [
     ("centre", {"area": ""}, "ck_centre_area_not_blank"),
     ("booking", {"spaces_required": 0}, "ck_booking_spaces_positive"),
     ("booking", {"status": "Pending"}, "ck_booking_status"),
-    ("booking", {"booking_time": "  "}, "ck_booking_time_not_blank"),
+    ("booking", {"time_slot": "evening"}, "ck_booking_time_slot"),
 ]
 
 

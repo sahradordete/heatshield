@@ -1,6 +1,6 @@
-from config import BOOKING_STATUSES
+from config import BOOKING_STATUSES, TIME_SLOTS
 from extensions import db
-from models.constraints import not_blank, one_of
+from models.constraints import one_of
 
 
 class Booking(db.Model):
@@ -19,7 +19,9 @@ class Booking(db.Model):
         db.Integer, db.ForeignKey("cooling_centre.centre_id"), nullable=False
     )
     booking_date = db.Column(db.Date, nullable=False)
-    booking_time = db.Column(db.String(50), nullable=False)
+    # One of the fixed keys in config.TIME_SLOTS ("morning", "afternoon",
+    # "all_day"), not free text, so the capacity check can rely on it.
+    time_slot = db.Column(db.String(20), nullable=False)
     spaces_required = db.Column(db.Integer, nullable=False, default=1)
     status = db.Column(db.String(20), nullable=False, default="Confirmed")
 
@@ -35,7 +37,7 @@ class Booking(db.Model):
         ),
         db.CheckConstraint("spaces_required >= 1", name="ck_booking_spaces_positive"),
         one_of("status", BOOKING_STATUSES, "ck_booking_status"),
-        not_blank("booking_time", "ck_booking_time_not_blank"),
+        one_of("time_slot", TIME_SLOTS, "ck_booking_time_slot"),
     )
 
     support_request = db.relationship("SupportRequest", back_populates="bookings")

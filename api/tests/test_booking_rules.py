@@ -7,7 +7,7 @@ def make_request(client):
     return client.post("/api/requests", json=body).get_json()["request_id"]
 
 
-def book(client, request_id, centre_id=2, date="2026-12-01", time="am"):
+def book(client, request_id, centre_id=2, date="2026-12-01", time="morning"):
     return client.post("/api/bookings", json={
         "request_id": request_id, "centre_id": centre_id,
         "booking_date": date, "booking_time": time})
@@ -58,7 +58,7 @@ def test_database_allows_only_one_confirmed_booking_per_request(seeded_client):
 
     rid = make_request(seeded_client)
     row = dict(request_id=rid, centre_id=1, booking_date=date(2026, 12, 1),
-               booking_time="am", spaces_required=1)
+               time_slot="morning", spaces_required=1)
     db.session.add_all([Booking(**row, status="Cancelled"),
                         Booking(**row, status="Cancelled"),
                         Booking(**row, status="Confirmed")])
@@ -104,5 +104,5 @@ def test_closed_centre_rejects_new_booking(seeded_client):
 def test_boolean_ids_are_rejected(seeded_client):
     r = seeded_client.post("/api/bookings", json={
         "request_id": True, "centre_id": 1,
-        "booking_date": "2026-12-01", "booking_time": "am"})
+        "booking_date": "2026-12-01", "booking_time": "morning"})
     assert r.status_code == 400

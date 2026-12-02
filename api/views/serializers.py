@@ -1,3 +1,6 @@
+from config import TIME_SLOTS
+
+
 def _iso(value):
     return value.isoformat() if value else None
 
@@ -35,7 +38,9 @@ def serialize_booking(record):
         "request_id": record.request_id,
         "centre_id": record.centre_id,
         "booking_date": _iso(record.booking_date),
-        "booking_time": record.booking_time,
+        "time_slot": record.time_slot,
+        # Display label, e.g. "09:00-13:00"; the Django dashboard shows this.
+        "booking_time": TIME_SLOTS[record.time_slot][1],
         "spaces_required": record.spaces_required,
         "status": record.status,
     }
