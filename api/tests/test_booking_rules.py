@@ -106,3 +106,10 @@ def test_boolean_ids_are_rejected(seeded_client):
         "request_id": True, "centre_id": 1,
         "booking_date": "2026-12-01", "booking_time": "morning"})
     assert r.status_code == 400
+
+def test_booking_records_when_it_was_made(seeded_client):
+    from datetime import datetime
+    booking = book(seeded_client, make_request(seeded_client)).get_json()
+    assert datetime.fromisoformat(booking["created_at"])
+    fetched = seeded_client.get(f"/api/bookings/{booking['booking_id']}").get_json()
+    assert fetched["created_at"] == booking["created_at"]

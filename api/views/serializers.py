@@ -43,6 +43,7 @@ def serialize_booking(record):
         "booking_time": TIME_SLOTS[record.time_slot][1],
         "spaces_required": record.spaces_required,
         "status": record.status,
+        "created_at": _iso(record.created_at),
     }
 
 

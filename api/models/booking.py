@@ -1,6 +1,12 @@
+from datetime import datetime, timezone
+
 from config import BOOKING_STATUSES, TIME_SLOTS
 from extensions import db
 from models.constraints import one_of
+
+
+def _utcnow():
+    return datetime.now(timezone.utc)
 
 
 class Booking(db.Model):
@@ -24,6 +30,8 @@ class Booking(db.Model):
     time_slot = db.Column(db.String(20), nullable=False)
     spaces_required = db.Column(db.Integer, nullable=False, default=1)
     status = db.Column(db.String(20), nullable=False, default="Confirmed")
+    # When the booking was made (booking_date is the day it is *for*).
+    created_at = db.Column(db.DateTime, nullable=False, default=_utcnow)
 
     __table_args__ = (
         # Partial unique index: request_id must be unique among Confirmed
