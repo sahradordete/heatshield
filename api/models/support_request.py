@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 
+from config import CATEGORIES, PRIORITIES, REQUEST_STATUSES
 from extensions import db
+from models.constraints import not_blank, one_of
 
 
 def _utcnow():
@@ -9,6 +11,13 @@ def _utcnow():
 
 class SupportRequest(db.Model):
     __tablename__ = "support_request"
+    __table_args__ = (
+        one_of("category", CATEGORIES, "ck_request_category"),
+        one_of("priority", PRIORITIES, "ck_request_priority"),
+        one_of("status", REQUEST_STATUSES, "ck_request_status"),
+        not_blank("description", "ck_request_description_not_blank"),
+        not_blank("area", "ck_request_area_not_blank"),
+    )
 
     request_id = db.Column(db.Integer, primary_key=True)
     description = db.Column(db.Text, nullable=False)

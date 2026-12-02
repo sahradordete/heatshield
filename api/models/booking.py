@@ -1,4 +1,6 @@
+from config import BOOKING_STATUSES
 from extensions import db
+from models.constraints import not_blank, one_of
 
 
 class Booking(db.Model):
@@ -31,6 +33,9 @@ class Booking(db.Model):
             sqlite_where=db.text("status = 'Confirmed'"),
             postgresql_where=db.text("status = 'Confirmed'"),
         ),
+        db.CheckConstraint("spaces_required >= 1", name="ck_booking_spaces_positive"),
+        one_of("status", BOOKING_STATUSES, "ck_booking_status"),
+        not_blank("booking_time", "ck_booking_time_not_blank"),
     )
 
     support_request = db.relationship("SupportRequest", back_populates="bookings")

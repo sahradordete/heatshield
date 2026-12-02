@@ -1,4 +1,6 @@
+from config import CENTRE_STATUSES
 from extensions import db
+from models.constraints import not_blank, one_of
 
 
 class CoolingCentre(db.Model):
@@ -16,6 +18,10 @@ class CoolingCentre(db.Model):
 
     __table_args__ = (
         db.CheckConstraint("closes_at > opens_at", name="ck_centre_closes_after_opens"),
+        db.CheckConstraint("capacity > 0", name="ck_centre_capacity_positive"),
+        one_of("status", CENTRE_STATUSES, "ck_centre_status"),
+        not_blank("name", "ck_centre_name_not_blank"),
+        not_blank("area", "ck_centre_area_not_blank"),
     )
 
     bookings = db.relationship("Booking", back_populates="cooling_centre", lazy=True)
