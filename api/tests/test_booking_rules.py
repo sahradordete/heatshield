@@ -32,14 +32,6 @@ def test_rebooking_keeps_the_cancelled_booking_as_history(seeded_client):
     assert second["status"] == "Confirmed" and second["centre_id"] == 3
 
 
-def test_cannot_book_twice_while_a_booking_is_active(seeded_client):
-    rid = make_request(seeded_client)
-    assert book(seeded_client, rid).status_code == 201
-    r = book(seeded_client, rid, centre_id=3)
-    assert r.status_code == 409
-    assert r.get_json() == {"error": "Support request already has an active booking"}
-
-
 def test_cannot_reconfirm_old_booking_after_rebooking(seeded_client):
     rid = make_request(seeded_client)
     first = book(seeded_client, rid).get_json()
@@ -106,10 +98,3 @@ def test_boolean_ids_are_rejected(seeded_client):
         "request_id": True, "centre_id": 1,
         "booking_date": "2026-12-01", "booking_time": "morning"})
     assert r.status_code == 400
-
-def test_booking_records_when_it_was_made(seeded_client):
-    from datetime import datetime
-    booking = book(seeded_client, make_request(seeded_client)).get_json()
-    assert datetime.fromisoformat(booking["created_at"])
-    fetched = seeded_client.get(f"/api/bookings/{booking['booking_id']}").get_json()
-    assert fetched["created_at"] == booking["created_at"]

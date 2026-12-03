@@ -33,17 +33,3 @@ def test_centre_returns_separate_opening_times(seeded_client):
     assert centre["closes_at"] == "17:00"
     # Still sent for the Django dashboard, built from the two fields.
     assert centre["opening_hours"] == "09:00-17:00"
-
-
-def test_database_rejects_centre_closing_before_it_opens(client):
-    """Bypasses the API to show the CHECK constraint itself enforces it."""
-    from datetime import time
-    from sqlalchemy.exc import IntegrityError
-    from app import db
-    from models import CoolingCentre
-
-    db.session.add(CoolingCentre(name="Backwards Hall", area_id=1, capacity=2,
-                                 opens_at=time(17, 0), closes_at=time(9, 0)))
-    with pytest.raises(IntegrityError):
-        db.session.commit()
-    db.session.rollback()

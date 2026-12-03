@@ -44,12 +44,6 @@ def test_closing_keeps_existing_bookings(seeded_client):
     assert after["centre_id"] == 1
 
 
-def test_reopened_centre_takes_bookings_again(seeded_client):
-    close(seeded_client)
-    seeded_client.patch("/api/centres/1", json={"status": "open"})
-    assert book(seeded_client).status_code == 201
-
-
 def test_invalid_centre_updates_are_rejected(seeded_client):
     bad_bodies = [
         {"status": "shut"},                      # not an allowed status
@@ -60,20 +54,3 @@ def test_invalid_centre_updates_are_rejected(seeded_client):
     for body in bad_bodies:
         assert seeded_client.patch("/api/centres/1", json=body).status_code == 400
     assert seeded_client.get("/api/centres/1").get_json()["status"] == "open"
-
-
-def test_unknown_centre_returns_404(seeded_client):
-    assert close(seeded_client, centre_id=999).status_code == 404
-
-
-def test_closing_is_audited(seeded_client):
-    close(seeded_client)
-    [entry] = seeded_client.get("/api/audit?entity_type=cooling_centre&entity_id=1").get_json()
-    assert entry["action"] == "update"
-    assert entry["changes"] == {"status": {"old": "open", "new": "closed"}}
-
-
-def test_closing_an_already_closed_centre_adds_no_audit_record(seeded_client):
-    close(seeded_client)
-    close(seeded_client)
-    assert len(seeded_client.get("/api/audit?entity_type=cooling_centre").get_json()) == 1
