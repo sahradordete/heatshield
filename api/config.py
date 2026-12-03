@@ -35,8 +35,8 @@ TIME_SLOTS = {
 SLOT_BY_LABEL = {label: slot for slot, (_, label) in TIME_SLOTS.items()}
 
 # Audit log: which records are audited and what can happen to them.
-AUDIT_ENTITY_TYPES = ("support_request", "booking")
-AUDIT_ACTIONS = ("create", "update", "cancel", "confirm")
+AUDIT_ENTITY_TYPES = ("support_request", "booking", "cooling_centre")
+AUDIT_ACTIONS = ("create", "update", "cancel", "confirm", "reassign")
 # No login yet, so every change is recorded as made by "staff". When
 # authentication is added this becomes the logged-in user.
 DEFAULT_ACTOR = "staff"

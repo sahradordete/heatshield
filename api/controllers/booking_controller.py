@@ -213,10 +213,14 @@ def create_booking():
 
 @bookings_bp.patch("/<int:booking_id>")
 def update_booking(booking_id):
-    """Update a booking status (e.g., cancel a booking)
+    """Update a booking: change its status, or reassign it to another centre
     ---
     tags:
       - Bookings
+    description: >-
+      Send exactly one of the two fields. "status" cancels or re-confirms the
+      booking. "centre_id" moves a confirmed booking to another cooling centre
+      (US09 manual reassignment), keeping the same date, time slot and spaces.
     parameters:
       - name: booking_id
         in: path
@@ -227,34 +231,55 @@ def update_booking(booking_id):
         required: true
         schema:
           type: object
-          required:
-            - status
           properties:
             status:
               type: string
               enum: ["Confirmed", "Cancelled"]
+            centre_id:
+              type: integer
+              example: 3
     responses:
       200:
-        description: Booking updated
+        description: Booking updated or reassigned
       400:
-        description: Invalid status
+        description: >-
+          Invalid body (send exactly one of status or centre_id), invalid
+          status, or the booking is already at that centre
       404:
-        description: Booking not found
+        description: Booking or new cooling centre not found
       409:
-        description: Centre closed or full, or the request already has another active booking (when re-confirming)
+        description: >-
+          Re-confirming: centre closed or full, or the request already has
+          another active booking. Reassigning: the booking is not confirmed,
+          or the new centre is closed, not open during the slot, or full
     """
     booking = db.session.get(Booking, booking_id)
     if booking is None:
         return jsonify({"error": "Booking not found"}), 404
 
     data = request.get_json(silent=True)
-    if not isinstance(data, dict) or data.get("status") not in BOOKING_STATUSES:
+    if not isinstance(data, dict) or len(data) != 1 or not (
+        "status" in data or "centre_id" in data
+    ):
+        return (
+            jsonify({"error": "Send exactly one field: status or centre_id"}),
+            400,
+        )
+
+    if "centre_id" in data:
+        return _reassign(booking, data["centre_id"])
+    return _change_status(booking, data["status"])
+
+
+def _change_status(booking, new_status):
+    """Cancel or re-confirm a booking (unchanged Sprint 1/2 behaviour)."""
+    if new_status not in BOOKING_STATUSES:
         return (
             jsonify({"error": f"status must be one of {list(BOOKING_STATUSES)}"}),
             400,
         )
 
-    if data["status"] == "Confirmed" and booking.status != "Confirmed":
+    if new_status == "Confirmed" and booking.status != "Confirmed":
         # The request may have been rebooked since this one was cancelled.
         if booking.support_request.active_booking is not None:
             return active_booking_error()
@@ -268,11 +293,51 @@ def update_booking(booking_id):
         if problem:
             return jsonify(problem[0]), problem[1]
 
-    action = "cancel" if data["status"] == "Cancelled" else "confirm"
-    changes = diff(booking, {"status": data["status"]})
-    booking.status = data["status"]
+    action = "cancel" if new_status == "Cancelled" else "confirm"
+    changes = diff(booking, {"status": new_status})
+    booking.status = new_status
     if not commit_or_conflict(
-        audit=lambda: record_changes("booking", booking_id, action, changes)
+        audit=lambda: record_changes("booking", booking.booking_id, action, changes)
     ):
         return active_booking_error()
+    return jsonify(serialize_booking(booking)), 200
+
+
+def _reassign(booking, new_centre_id):
+    """Move a confirmed booking to another centre (US09). The date, time slot
+    and number of spaces stay the same; the new centre must be able to take
+    them, using the same check as a brand-new booking."""
+    if not is_int(new_centre_id):
+        return jsonify({"error": "centre_id must be an integer"}), 400
+
+    if booking.status != "Confirmed":
+        return jsonify({"error": "Only confirmed bookings can be reassigned"}), 409
+
+    new_centre = db.session.get(CoolingCentre, new_centre_id)
+    if new_centre is None:
+        return jsonify({"error": "Cooling centre not found"}), 404
+
+    if new_centre.centre_id == booking.centre_id:
+        return jsonify({"error": "Booking is already at this centre"}), 400
+
+    problem = check_centre_can_take(
+        new_centre,
+        booking.booking_date,
+        booking.time_slot,
+        booking.spaces_required,
+        exclude_booking_id=booking.booking_id,
+    )
+    if problem:
+        return jsonify(problem[0]), problem[1]
+
+    old_centre = booking.cooling_centre
+    changes = {
+        "centre_id": {"old": old_centre.centre_id, "new": new_centre.centre_id},
+        "centre_name": {"old": old_centre.name, "new": new_centre.name},
+    }
+    booking.cooling_centre = new_centre
+    if not commit_or_conflict(
+        audit=lambda: record_changes("booking", booking.booking_id, "reassign", changes)
+    ):
+        return jsonify({"error": "Booking could not be reassigned, try again"}), 409
     return jsonify(serialize_booking(booking)), 200

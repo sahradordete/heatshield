@@ -20,14 +20,14 @@ def list_audit_records():
       - name: entity_type
         in: query
         type: string
-        enum: ["support_request", "booking"]
+        enum: ["support_request", "booking", "cooling_centre"]
       - name: entity_id
         in: query
         type: integer
       - name: action
         in: query
         type: string
-        enum: ["create", "update", "cancel", "confirm"]
+        enum: ["create", "update", "cancel", "confirm", "reassign"]
     responses:
       200:
         description: List of audit records
