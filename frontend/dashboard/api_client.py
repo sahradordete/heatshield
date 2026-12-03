@@ -1,8 +1,4 @@
-"""HTTP client for the Heat Shield Flask REST API.
-
-All network calls live here so views stay clean and the backend URL
-is controlled via settings.HEATSHIELD_API_URL.
-"""
+"""HTTP client for the Heat Shield Flask REST API."""
 import requests
 from django.conf import settings
 
@@ -47,8 +43,16 @@ def update_request(request_id, payload):
     return _call("PATCH", f"/requests/{request_id}", json=payload)
 
 
+def triage_request(description):
+    return _call("POST", "/triage", json={"description": description})
+
+
 def list_centres(**filters):
     return _call("GET", "/centres", params=filters)
+
+
+def update_centre(centre_id, payload):
+    return _call("PATCH", f"/centres/{centre_id}", json=payload)
 
 
 def list_bookings(**filters):
